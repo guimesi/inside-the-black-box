@@ -1,4 +1,7 @@
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createRun} from './sentences.mjs';
 import assert from 'node:assert/strict';
 import {infer,integrated,blank} from './model.mjs';
 const model=JSON.parse(fs.readFileSync(new URL('./weights.json',import.meta.url)));
@@ -30,4 +33,55 @@ for(const [name,w] of Object.entries(model.weights)){
 assert.throws(()=>infer(model,['missing']));
 assert.throws(()=>infer(model,Array(16).fill('bom')));
 assert.ok(infer(model,words,{mute:0}).p<.1);
-console.log('All checks passed.');
+// Replay every training draw. No complete test sentence should occur in training.
+const {seed,updates,batch}=model.info;
+const replay=createRun(seed);
+const seen=new Set();
+for(let step=0;step<updates;step++){
+  for(let i=0;i<batch;i++)seen.add(replay.trainingExample(i).words.join(' '));
+}
+const heldOut=[...replay.testExamples()];
+const unique=new Set(heldOut.map(ex=>ex.words.join(' ')));
+assert.equal(heldOut.length,960);
+assert.equal(unique.size,960);
+for(const sentence of unique)assert.ok(!seen.has(sentence),sentence);
+
+const script=fileURLToPath(new URL('./experiment.mjs',import.meta.url));
+const report=JSON.parse(execFileSync(process.execPath,[script,'--json'],{encoding:'utf8'}));
+assert.deepEqual(report.test,model.info.test);
+assert.equal(report.mistakes.length,1);
+const [miss]=report.mistakes;
+assert.equal(miss.sentence,'o roteiro foi excelente mas é fraco');
+assert.equal(miss.label,0);
+assert.ok(Math.abs(miss.p-.877663239)<1e-7);
+
+// Each pair changes only the intensifier before the final adjective.
+assert.equal(report.pairs.length,128);
+assert.equal(new Set(report.pairs.map(row=>row.plain.sentence)).size,128);
+for(const {lang,plain,intensified,label} of report.pairs){
+  const terms=plain.sentence.split(' ');
+  terms.splice(-1,0,lang==='pt'?'muito':'very');
+  assert.equal(terms.join(' '),intensified.sentence);
+  for(const sample of [plain,intensified]){
+    assert.equal(unique.has(sample.sentence),sample.inTest);
+    assert.equal(Number(sample.p>.5)===label,sample.correct);
+  }
+}
+const overlap=report.pairs.flatMap(pair=>[pair.plain,pair.intensified]).filter(s=>s.inTest);
+assert.deepEqual(overlap.map(s=>s.sentence),[miss.sentence]);
+for(const lang of ['pt','en']){
+  const rows=report.pairs.filter(row=>row.lang===lang);
+  assert.equal(rows.length,64);
+  assert.equal(rows.filter(r=>!r.plain.correct).length,lang==='pt'?4:0);
+  assert.ok(rows.every(r=>r.intensified.correct));
+}
+const pair=report.pairs.find(row=>row.plain.sentence===miss.sentence);
+assert.ok(Math.abs(pair.intensified.p-.032692874)<1e-7);
+assert.equal(report.examples.length,2);
+for(const ex of report.examples){
+  const token=ex.tokens.find(t=>['não','not'].includes(t.word));
+  assert.ok(token.attention<.03 && token.deletionPP>92);
+  assert.ok(Math.abs(ex.residual)<.01);
+  assert.ok(Math.abs(ex.delta-ex.tokens.reduce((s,w)=>s+w.attribution,0)-ex.residual)<1e-10);
+}
+console.log('All checks passed, including 960 test predictions and 128 paired comparisons.');

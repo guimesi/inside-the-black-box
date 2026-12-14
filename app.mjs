@@ -25,19 +25,31 @@ const points=x=>signed(100*x,Math.abs(x)<.0005?2:1)+t(' p.p.',' pp');
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const opts=a=>a.map((label,i)=>'<option value="'+i+'">'+label+'</option>').join('');
 const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
+// Keep the observed Portuguese error in both UI languages. Removing
+// "muito" from this variant recovers the original held-out sentence.
+const errorCase=['o roteiro foi excelente mas é muito fraco',6];
 const presets=[
  [['o filme não é ruim',2],['the movie is not bad',3]],
  [['o filme não é muito bom',2],['the movie is not very good',3]],
  [['o roteiro é bom mas o final é ruim',4],['the script is good but the ending is bad',4]],
  [['o elenco foi incrível mas o roteiro foi previsível',4],['the cast was amazing but the script was predictable',4]],
  [['o final não foi tão ruim',2],['the ending was not so bad',3]],
- [['o filme é muito divertido',3],['the movie is very fun',3]]
+ [['o filme é muito divertido',3],['the movie is very fun',3]],
+ [errorCase,errorCase]
 ];
+const errorIndex=presets.length-1;
+const cases=new Map([['negation',1],['error',errorIndex]]);
+function syncCase(){
+ const u=new URL(location.href);
+ const name=[...cases].find(([,i])=>i===example)?.[0];
+ if(name)u.searchParams.set('case',name);else u.searchParams.delete('case');
+ if(u.href!==location.href)history.replaceState(history.state,'',u);
+}
 let model,example=0,base=[],target=2,removed=false,layer=1,head=0,query=0,mode='flow',method=0,mute=false;
 let words=[],tokens=[],run,original,active,weights,peak,probe=null,igCache={};
 const activeId=()=>2*layer+head;
 function loadExample(i){
- example=i;
+ example=i;syncCase();
  const [s,j]=presets[i][+en];
  base=s.split(' ');target=j;query=0;removed=false;mute=false;probe=null;
 }
@@ -104,6 +116,11 @@ function results(){
  let note=t('Escolha uma palavra na frase e remova-a para comparar as previsões.','Select a word in the sentence and remove it to compare predictions.');
  if(removed||mute){
   note=t('A probabilidade de positivo passou de ','The probability of a positive review went from ')+'<b>'+pct(original.p)+'</b> '+t('para ','to ')+'<b>'+pct(p)+'</b> ('+points(p-original.p)+').';
+  if(example===errorIndex&&removed&&target===errorCase[1]&&!mute){
+   note+=' '+t('Este foi o único erro no teste. Pela regra da última oração, “fraco” indica sentimento negativo.','This was the only test error. Under the final-clause rule, “fraco” (weak) makes the label negative.');
+  }
+ }else if(example===errorIndex&&target===errorCase[1]){
+  note=t('Remova <b>“muito”</b> para reproduzir o único erro nas 960 frases do teste. A última oração continua negativa.','Remove <b>“muito”</b> (very) to reproduce the only error in 960 test sentences. The final clause still means “is weak”.');
  }else if(base[target]===t('não','not')){
   note=t('O modelo entendeu a negação? Remova <b>“não”</b> e compare as previsões.','Did the model pick up the negation? Remove <b>“not”</b> and compare the predictions.');
  }
@@ -224,7 +241,9 @@ function explain(){
  <p>${t('Reservei combinações de substantivo e adjetivo ausentes do treino. Dentre as','I held out noun–adjective combinations that never appeared during training. Of the')} ${n} ${t('frases sintéticas únicas do teste, o modelo acertou','unique synthetic test sentences, the model correctly classified')} <b>${tot} (${pct(tot/n)})</b>.</p>
  <table><thead><tr>${t('<th>Idioma</th><th>Simples</th><th>Negação</th><th>Contraste</th><th>Total</th>','<th>Language</th><th>Simple</th><th>Negation</th><th>Contrast</th><th>Total</th>')}</tr></thead><tbody>${pairs}</tbody></table>
  <p>${t('O teste usa a mesma gramática artificial do treino. O resultado não mede desempenho em críticas reais, ironia ou texto livre. As probabilidades não foram calibradas. A demo é independente dos modelos e dados da minha pesquisa sobre notícias falsas.','Testing uses the same artificial grammar as training. This result does not measure performance on real reviews, irony or unrestricted text. Probabilities were not calibrated. This demo is separate from the models and data in my fake news research.')}</p>
- <div class="links"><a class="btn" href="Inside-the-Black-Box.zip" download>${icon('download')}${t('Código, pesos e testes','Code, weights and tests')}</a><a href="${t('https://guimesi.github.io/#research','https://guimesi.github.io/en.html#research')}">${t('Minha pesquisa','My research')}</a></div></div></section>`;
+ <button class="btn" id="tryError">${icon('flow')}${t('Reproduzir o único erro','Reproduce the only error')}</button>
+ <div class="links"><a class="btn" href="https://github.com/guimesi/inside-the-black-box/archive/refs/heads/main.zip" download>${icon('download')}${t('Código, pesos e testes','Code, weights and tests')}</a><a href="${t('https://guimesi.github.io/#research','https://guimesi.github.io/en.html#research')}">${t('Minha pesquisa','My research')}</a></div></div></section>`;
+ $('tryError').onclick=()=>{resetExample(errorIndex);location.hash='explore'};
  $('inspect').onclick=()=>{mode='matrix';location.hash='explore'};
 }
 function route(){
@@ -233,6 +252,9 @@ function route(){
  for(const key of ['goModel','goExplore'])if((key==='goModel')===show)$(key).setAttribute('aria-current','page');else $(key).removeAttribute('aria-current');
  if(show){compute();explain()}else render();
  if(location.hash==='#calculation')$('math-section').scrollIntoView();else window.scrollTo(0,0);
+}
+function resetExample(i){
+ layer=1;head=0;method=0;mode='flow';loadExample(i);
 }
 function wire(){
  $('pt').onclick=()=>changeLanguage(false);$('en').onclick=()=>changeLanguage(true);
@@ -260,7 +282,7 @@ function wire(){
  $('head').onchange=()=>{head=+$('head').value;mute=false;probe=null;render()};
  $('method').onchange=()=>{method=+$('method').value;visual()};
  $('mute').onchange=()=>{mute=$('mute').checked;render()};
- $('reset').onclick=()=>{layer=1;head=0;method=0;mode='flow';loadExample(0);render()};
+ $('reset').onclick=()=>{resetExample(0);render()};
  $('examples').onclick=()=>{
   $('error').textContent='';$('input').value=cap(base.join(' '))+'.';
   $('editor').querySelector('details').open=false;$('editor').showModal();
@@ -286,7 +308,7 @@ function wire(){
   const bad=[...new Set(list.filter(w=>!model.vocab.includes(w)))];
   if(bad.length){$('error').textContent=t('Fora do vocabulário — ','Outside the vocabulary — ')+bad.join(', ')+'.';return}
   if(list.length<2||list.length>=MAX){$('error').textContent=t('Use de 2 a 15 palavras.','Use 2 to 15 words.');return}
-  example=-1;base=list;target=list.findIndex(w=>['não','not','mas','but'].includes(w));
+  example=-1;syncCase();base=list;target=list.findIndex(w=>['não','not','mas','but'].includes(w));
   if(target<0)target=list.length-1;
   probe=null;query=0;removed=false;mute=false;$('editor').close();render();
  };
@@ -296,6 +318,8 @@ function wire(){
 }
 async function start(){
  const res=await fetch('./weights.json');if(!res.ok)throw new Error('Weights unavailable');
- model=await res.json();loadExample(0);localize();wire();$('loading').hidden=true;route();
+ model=await res.json();
+ const requested=new URL(location.href).searchParams.get('case');
+ loadExample(cases.get(requested)??0);localize();wire();$('loading').hidden=true;route();
 }
 start().catch(err=>{$('loading').hidden=false;$('loading').textContent=t('Erro ao carregar. Recarregue a página.','Could not load the model. Reload the page.');console.error(err)});
