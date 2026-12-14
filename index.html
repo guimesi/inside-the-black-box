@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0e10">
+<meta name="description" content="Explore a atenção, os gradientes e as previsões de um Transformer bilíngue treinado para classificar frases sobre cinema.">
+<title>Inside the Black Box · Guilherme Oliveira</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/instrument.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="studio.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+ <div class="wrap head">
+  <a id="back" href="https://guimesi.github.io/#lab"><img src="assets/go.svg" width="52" height="25" alt="Guilherme Oliveira"><span>Portfólio</span></a>
+  <nav><a href="#explore" id="goExplore">Explorar</a><a href="#model" id="goModel">O modelo</a><a href="Inside-the-Black-Box.zip" id="code" download>Código</a></nav>
+  <div id="lang"><button lang="pt-BR" id="pt" aria-label="Português">PT</button><span></span><button lang="en" id="en" aria-label="English">EN</button></div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="hero">
+  <div><div class="eyebrow" id="eyebrow">Interpretabilidade</div><h1>Inside the Black Box</h1><p id="lead">Como uma palavra muda a previsão de um Transformer?</p></div>
+  <img src="cube.svg" alt="" width="800" height="410">
+ </div>
+ <div id="loading" role="status">Carregando o modelo… / Loading model…</div>
+ <noscript>Esta demonstração requer JavaScript. / This demo requires JavaScript.</noscript>
+ <div id="studio" hidden>
+  <section class="sentence">
+   <div id="words"></div>
+   <div class="actions"><button class="btn" id="examples" aria-haspopup="dialog"></button><button class="btn primary" id="remove"></button></div>
+  </section>
+  <section class="desk">
+   <div class="controls">
+    <div id="modes" role="group"><button id="flow"></button><button id="matrix"></button><button id="impact"></button></div>
+    <div id="selectors">
+     <label><select id="layer"></select></label>
+     <label><select id="head"></select></label>
+    </div>
+    <div id="methods" hidden><label><select id="method"></select></label></div>
+   </div>
+   <div id="visual"></div>
+   <div id="caption"></div>
+   <aside>
+    <div id="result" aria-live="polite" aria-atomic="true"></div>
+    <div id="ablation"><div><label for="mute" id="switchLabel"></label><input id="mute" type="checkbox" role="switch"></div><p id="muteText"></p></div>
+    <button id="reset" class="minor"></button>
+   </aside>
+  </section>
+  <section id="notes"></section>
+ </div>
+ <article id="model" hidden></article>
+</main>
+<footer class="wrap"><span>Guilherme Oliveira</span><a id="home" href="https://guimesi.github.io/#lab">AI Lab</a></footer>
+<dialog id="editor">
+ <form id="form">
+  <div class="dialogtitle"><h2 id="editorTitle"></h2><button type="button" id="close"></button></div>
+  <div id="presets"></div>
+  <div id="custom">
+   <label for="input" id="own"></label>
+   <div class="write"><input type="text" id="input" autocomplete="off" maxlength="165" spellcheck="false" aria-describedby="help error"><button class="btn primary" id="run"></button></div>
+   <p role="alert" id="error"></p><p id="help"></p>
+   <details><summary id="vocabTitle"></summary><div id="vocab"></div></details>
+  </div>
+ </form>
+</dialog>
+</body>
+</html>
